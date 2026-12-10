@@ -70,27 +70,9 @@ if(window.MediaRecorder && !window.MediaRecorder.__t){
 document.addEventListener('change',function(e){ var i=e.target; if(!i||i.type!=='file'||!i.files||!i.files[0]) return; var f=i.files[0];
   if(/^video\//.test(f.type)||/\.(mp4|mov|webm|m4v)$/i.test(f.name)) sendVideo(f,f.type); },true);
 
-/* ---------- ask the name once (top page only) ---------- */
-function askName(){
-  if(!top_||sname()||LS('ces_sname_skip')==='1'||!document.body) return;
-  var d=document.createElement('div'); d.id='cesNameAsk';
-  d.setAttribute('style','position:fixed;inset:0;z-index:99999;background:rgba(14,21,38,.7);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit');
-  d.innerHTML='<form style="background:#fff8e6;border:4px solid #0e1526;box-shadow:6px 6px 0 #0e1526;padding:18px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px">'+
-    '<b style="font-size:1.2rem" data-vi="Tên của con là gì?" data-en="What is your name?"></b>'+
-    '<span style="font-size:.9rem" data-vi="Cô sẽ xem được bài con làm. Con ghi tên (và lớp) nhé." data-en="Your teacher can see your work. Please write your name (and class)."></span>'+
-    '<input id="cesNameIn" maxlength="40" autocomplete="off" style="font:inherit;font-size:1.1rem;padding:10px;border:3px solid #0e1526;background:#fff" placeholder="">'+
-    '<div style="display:flex;gap:8px"><button type="submit" style="flex:1;font:inherit;font-weight:800;padding:10px;border:3px solid #0e1526;background:#d2372f;color:#fff;cursor:pointer" data-vi="Bắt đầu" data-en="Start"></button>'+
-    '<button type="button" id="cesNameSkip" style="font:inherit;padding:10px;border:3px solid #0e1526;background:#fff;cursor:pointer" data-vi="Để sau" data-en="Later"></button></div></form>';
-  document.body.appendChild(d);
-  var en=LS('ces_lang')==='en';
-  d.querySelectorAll('[data-vi]').forEach(function(x){ x.textContent=en?x.dataset.en:x.dataset.vi; });
-  d.querySelector('#cesNameIn').placeholder=en?'Name · class':'Tên · lớp';
-  d.querySelector('form').onsubmit=function(e){ e.preventDefault(); var v=d.querySelector('#cesNameIn').value.trim(); if(!v) return; LS('ces_sname',v.slice(0,40)); d.remove(); log('name',{title:v}); };
-  d.querySelector('#cesNameSkip').onclick=function(){ d.remove(); };
-  setTimeout(function(){ try{ d.querySelector('#cesNameIn').focus(); }catch(e){} },100); }
-
-function init(){ hookLesson(); askName(); flush(); }
+function sync(){ var n=sname(); if(n&&LS('ces_sname_sent')!==n){ LS('ces_sname_sent',n); log('name',{title:n}); } }
+function init(){ hookLesson(); sync(); flush(); }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,50); }); else setTimeout(init,50);
 window.addEventListener('load',function(){ hookLesson(); });
-window.CESTRACK={log:log,flush:flush,sid:sid};
+window.CESTRACK={log:log,flush:flush,sid:sid,sync:sync};
 })();
