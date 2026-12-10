@@ -242,11 +242,6 @@ footer .btn{min-height:40px;font-size:13px}
 .demo button[aria-pressed="true"]{background:var(--yel);box-shadow:2px 2px 0 var(--ink)}
 .teach{padding:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;font-weight:700}
 .teach input{min-height:44px;width:120px;padding:0 10px;border:3px solid var(--ink);font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
-.namebar{background:var(--yel);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px}
-.namebar[hidden]{display:none}
-.namebar label{flex:1 1 260px;font-size:14px;line-height:1.35}
-.namebar label span{display:block;font-weight:500}
-.namebar input{flex:1 1 180px;min-width:0;min-height:44px;font:inherit;font-size:16px;padding:0 10px;border:3px solid var(--ink);background:#fff}
 .tbanner{background:var(--yel);border:3px solid var(--ink);padding:8px 12px;font-weight:800;font-size:14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 @keyframes blink{to{visibility:hidden}}
 .blink{animation:blink 1s steps(2,start) infinite}
@@ -276,11 +271,6 @@ footer .btn{min-height:40px;font-size:13px}
     </div>
   </header>
   <div class="tbanner" id="tBanner" hidden>Chế độ giáo viên: mọi trạm và mọi bài đều mở để xem thử.<button type="button" class="btn" id="tOff">Tắt chế độ giáo viên</button></div>
-  <form class="namebar" id="nameBar" hidden>
-    <label for="nameIn"><b>Tên của con là gì?</b> <span>Con ghi tên (và lớp) để cô xem được bài con làm.</span></label>
-    <input id="nameIn" maxlength="20" autocomplete="off" placeholder="Tên · lớp">
-    <button type="submit" class="btn red">Lưu tên</button>
-  </form>
 
   <main id="mapView">
     <section class="box city" aria-labelledby="cityTitle">
@@ -1292,9 +1282,10 @@ function showStation(){ var st=$('station'); if(!st) return;
   if(r.top<0||r.top>vh*.55){ var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
     try{ st.scrollIntoView({behavior:calm?'auto':'smooth',block:'start'}); }catch(e){ st.scrollIntoView(true); } } }
 function render(){
+  try{ if(!S.name){ var _n=localStorage.getItem('ces_sname'); if(_n){ S.name=_n.slice(0,20); save(); } } }catch(e){}
   $('cityTitle').textContent='Thành phố của '+(S.name||'con');
   $('meName').textContent=S.name||'Nhà thám hiểm'; $('meAv').innerHTML=avatar(S.av||0);
-  try{ $('nameBar').hidden=!!S.name; if(S.name) localStorage.setItem('ces_sname',S.name); }catch(e){}
+  try{ if(S.name) localStorage.setItem('ces_sname',S.name); }catch(e){}
   $('tBanner').hidden=!S.teacher;
   document.querySelectorAll('[data-pre]').forEach(function(b){ b.setAttribute('aria-pressed',String(+b.dataset.pre===S.pre)); });
   drawMap(); drawStation();
@@ -1314,12 +1305,12 @@ function profile(){
     '<h3>Tiến độ 12 trạm</h3><ol class="pf-units">'+rows+'</ol>');
   $('modalB').classList.add('pf');
   $('modalB').querySelectorAll('[data-av]').forEach(function(b){ b.onclick=function(){ S.av=+b.dataset.av; save(); render(); profile(); }; });
-  $('pfSave').onclick=function(){ S.name=$('pfName').value.trim().slice(0,20); save(); render(); profile(); };
+  $('pfSave').onclick=function(){ var v=$('pfName').value.trim().slice(0,20); if(!v){ $('pfName').focus(); return; } S.name=v; save(); render(); try{ if(window.CESTRACK) CESTRACK.sync(); }catch(x){} profile(); };
 }
+window.cesSetName=function(v){ S.name=v; save(); render(); };
 var _close=closeModal; closeModal=function(){ $('modalB').classList.remove('pf'); _close(); };
 $('meBtn').onclick=profile;
 
-$('nameBar').onsubmit=function(e){ e.preventDefault(); var v=$('nameIn').value.trim().slice(0,20); if(!v){ $('nameIn').focus(); return; } S.name=v; save(); render(); try{ if(window.CESTRACK) CESTRACK.sync(); }catch(x){} };
 /* teacher + demo presets */
 $('tBtn').onclick=function(){ $('tBox').hidden=!$('tBox').hidden; if(!$('tBox').hidden) $('tPin').focus(); };
 $('tGo').onclick=function(){ if($('tPin').value.trim()===PIN){ S.teacher=true; save(); $('tMsg').textContent='Đã mở mọi trạm.'; $('tPin').value=''; render(); } else $('tMsg').textContent='Mã chưa đúng.'; };
