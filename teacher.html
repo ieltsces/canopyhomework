@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Canopy CES · Trang cô giáo</title>
+<style>
+:root{--ink:#0e1526;--paper:#fff8e6;--red:#d2372f;--sun:#fde417;--water:#1b4a9a;--line:#e5d9b8;--ok:#2e7d32;--bad:#c8322b}
+*{box-sizing:border-box}
+body{margin:0;background:#1b4a9a;color:var(--ink);font:15px/1.45 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px max(16px,env(safe-area-inset-left)) 40px}
+.wrap{max-width:1100px;margin:0 auto}
+h1{margin:0 0 4px;color:#fff;font-size:1.4rem}
+.sub{color:#cfe0ff;margin:0 0 14px;font-size:.92rem}
+.box{background:var(--paper);border:4px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:14px;margin-bottom:14px}
+input,select,button{font:inherit}
+input,select{border:3px solid var(--ink);background:#fff;padding:8px 10px;min-width:0}
+button{border:3px solid var(--ink);background:#fff;padding:8px 12px;font-weight:800;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+button.red{background:var(--red);color:#fff}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.msg{margin-top:8px;font-weight:700;min-height:1.3em}.msg.bad{color:var(--bad)}
+.studs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}
+.stu{background:#fff;border:3px solid var(--ink);padding:8px 10px;text-align:left;box-shadow:3px 3px 0 var(--ink);cursor:pointer;font-weight:500}
+.stu.on{background:var(--sun)}
+.stu b{display:block;font-size:1rem;overflow-wrap:anywhere}
+.stu small{color:#444}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:720px;background:#fff}
+th,td{border:2px solid var(--ink);padding:6px 8px;text-align:left;vertical-align:top;font-size:.9rem}
+th{background:var(--sun);position:sticky;top:0}
+td.t{white-space:nowrap}
+.k{display:inline-block;padding:1px 7px;border:2px solid var(--ink);font-weight:800;font-size:.78rem}
+.k.result{background:#cfe9ff}.k.done{background:#c9f2cf}.k.video{background:#ffd3d0}.k.name{background:#eee}
+video,audio{max-width:260px;width:100%;display:block;background:#000}
+.miss0{color:var(--ok);font-weight:800}.missn{color:var(--bad);font-weight:800}
+.stats{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-weight:700}
+@media (max-width:560px){h1{font-size:1.15rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Canopy CES · Trang cô giáo</h1>
+<p class="sub">Xem mọi lượt làm bài và video học sinh đã gửi. Chỉ cô có mã mới xem được.</p>
+
+<div class="box" id="login">
+  <form class="row" id="loginF">
+    <label for="pin"><b>Mã xem của cô</b></label>
+    <input id="pin" type="password" autocomplete="current-password" style="flex:1 1 200px">
+    <button class="red" type="submit">Vào xem</button>
+  </form>
+  <div class="msg" id="lmsg"></div>
+</div>
+
+<div id="main" hidden>
+  <div class="box">
+    <div class="row">
+      <b>Học sinh</b>
+      <button id="reload">Làm mới</button>
+      <button id="lockBtn">Thoát</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="studs" id="studs"></div>
+  </div>
+
+  <div class="box">
+    <div class="row">
+      <label>Unit <select id="fUnit"><option value="">Tất cả</option></select></label>
+      <label>Loại <select id="fKind">
+        <option value="">Tất cả</option>
+        <option value="result">Kết quả lượt làm</option>
+        <option value="done">Hoàn thành hoạt động</option>
+        <option value="video">Video</option>
+      </select></label>
+      <label>Tìm <input id="fText" placeholder="tên, hoạt động…" style="width:170px"></label>
+      <span id="count" style="font-weight:700"></span>
+    </div>
+    <div class="tbl" style="margin-top:10px">
+      <table>
+        <thead><tr><th>Giờ</th><th>Học sinh</th><th>Unit · Bài</th><th>Hoạt động</th><th>Loại</th><th>Kết quả / Video</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:10px"><button id="more" hidden>Xem thêm</button><span class="msg" id="mmsg"></span></div>
+  </div>
+</div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var API='https://zmqtpwutkbuudvashvcs.supabase.co/functions/v1/canopy-teacher';
+var $=function(i){ return document.getElementById(i); };
+var pin=''; try{ pin=sessionStorage.getItem('ces_tpin')||''; }catch(e){}
+var rows=[], students=[], stuSel='', before='', done=false, loading=false;
+
+function call(body){ body.pin=pin;
+  return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok){ var e=new Error(j.error||('http '+r.status)); e.status=r.status; throw e; } return j; }); }); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function when(t){ var d=new Date(t); return d.toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
+var KIND={result:'Kết quả',done:'Hoàn thành',video:'Video',name:'Nhập tên'};
+
+function lock(msg){ pin=''; try{ sessionStorage.removeItem('ces_tpin'); }catch(e){} $('main').hidden=true; $('login').hidden=false; $('lmsg').className='msg bad'; $('lmsg').textContent=msg||''; }
+function filters(){ var f={}; if(stuSel) f.student_id=stuSel; if($('fUnit').value) f.unit=+$('fUnit').value; if($('fKind').value) f.kind=$('fKind').value; if($('fText').value.trim()) f.q=$('fText').value.trim(); return f; }
+
+function loadStudents(){ return call({action:'students'}).then(function(j){ students=j.students||[]; drawStudents(); drawStats(j.totals||{}); }); }
+function drawStats(t){ $('stats').innerHTML='<span>'+(students.length)+' học sinh</span><span>'+(t.events||0)+' sự kiện</span><span>'+(t.results||0)+' lượt làm</span><span>'+(t.videos||0)+' video</span>'; }
+function drawStudents(){
+  var h='<button class="stu'+(stuSel?'':' on')+'" data-s="">Tất cả học sinh<br><small>'+students.length+' em</small></button>';
+  students.forEach(function(s){ h+='<button class="stu'+(stuSel===s.student_id?' on':'')+'" data-s="'+esc(s.student_id)+'"><b>'+esc(s.name||('Thiết bị #'+String(s.student_id).slice(0,4)))+'</b><small>'+s.results+' lượt · '+s.videos+' video<br>Gần nhất: '+esc(when(s.last_at))+'</small></button>'; });
+  $('studs').innerHTML=h;
+  $('studs').querySelectorAll('.stu').forEach(function(b){ b.onclick=function(){ stuSel=b.dataset.s; drawStudents(); reset(); }; });
+  var us={}; students.forEach(function(s){ (s.units||[]).forEach(function(u){ us[u]=1; }); });
+  var cur=$('fUnit').value, o='<option value="">Tất cả</option>'; Object.keys(us).map(Number).sort(function(a,b){ return a-b; }).forEach(function(u){ o+='<option value="'+u+'">Unit '+u+'</option>'; });
+  $('fUnit').innerHTML=o; $('fUnit').value=cur; }
+
+function nameOf(r){ if(r.student_name) return r.student_name; var s=students.filter(function(x){ return x.student_id===r.student_id; })[0]; return (s&&s.name)||('Thiết bị #'+String(r.student_id).slice(0,4)); }
+function cell(r){
+  if(r.kind==='video'){
+    if(r.video_url){ var a=/^audio/.test(r.video_mime||''); return (a?'<audio controls preload="none" src="'+esc(r.video_url)+'"></audio>':'<video controls preload="none" playsinline src="'+esc(r.video_url)+'"></video>')+'<small>'+(r.video_size?Math.round(r.video_size/1024)+' KB':'')+'</small>'; }
+    return esc(r.title||'Video')+(r.detail?' · '+esc(r.detail):''); }
+  if(r.kind==='result'){ var m=r.miss; return esc(r.title||'')+(m==null?'':' · <span class="'+(m===0?'miss0':'missn')+'">'+(m===0?'không sai câu nào':'sai '+m+' lần')+'</span>')+(r.detail?'<br><small>'+esc(r.detail)+'</small>':''); }
+  return esc(r.title||r.detail||''); }
+function draw(){
+  var h=''; rows.forEach(function(r){
+    h+='<tr><td class="t">'+esc(when(r.created_at))+'</td><td>'+esc(nameOf(r))+'</td><td class="t">'+(r.unit!=null?'Unit '+r.unit:'—')+(r.lesson!=null?' · Bài '+r.lesson:'')+'</td><td>'+esc(r.act||'')+'</td><td><span class="k '+esc(r.kind)+'">'+esc(KIND[r.kind]||r.kind)+'</span></td><td>'+cell(r)+'</td></tr>'; });
+  $('rows').innerHTML=h||'<tr><td colspan="6">Chưa có dữ liệu.</td></tr>';
+  $('count').textContent=rows.length+' dòng'+(done?'':'+'); $('more').hidden=done; }
+function load(){ if(loading) return; loading=true; $('mmsg').textContent='Đang tải…';
+  var f=filters(); f.action='list'; if(before) f.before=before; f.limit=60;
+  call(f).then(function(j){ var r=j.rows||[]; rows=rows.concat(r); if(r.length<60) done=true; if(r.length) before=r[r.length-1].created_at; $('mmsg').textContent=''; draw(); })
+    .catch(function(e){ if(e.status===401) lock('Mã chưa đúng.'); else if(e.status===429) lock('Nhập sai nhiều lần, đợi 1 phút rồi thử lại.'); else $('mmsg').textContent='Chưa tải được, thử lại nhé.'; })
+    .then(function(){ loading=false; }); }
+function reset(){ rows=[]; before=''; done=false; draw(); load(); }
+function enter(){ $('login').hidden=true; $('main').hidden=false; loadStudents().then(function(){ reset(); }).catch(function(e){ lock(e.status===429?'Nhập sai nhiều lần, đợi 1 phút rồi thử lại.':(e.status===401?'Mã chưa đúng.':'Chưa kết nối được, thử lại nhé.')); }); }
+
+$('loginF').onsubmit=function(e){ e.preventDefault(); pin=$('pin').value.trim(); if(!pin) return; try{ sessionStorage.setItem('ces_tpin',pin); }catch(x){} $('lmsg').textContent=''; $('pin').value=''; enter(); };
+$('reload').onclick=function(){ loadStudents().then(reset); };
+$('lockBtn').onclick=function(){ lock(''); };
+$('more').onclick=load;
+['fUnit','fKind'].forEach(function(i){ $(i).onchange=reset; });
+var tm; $('fText').oninput=function(){ clearTimeout(tm); tm=setTimeout(reset,350); };
+if(pin) enter();
+})();
+</script>
+</body>
+</html>
